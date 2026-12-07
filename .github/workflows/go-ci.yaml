@@ -1,0 +1,92 @@
+# CI for a smartcard-go Go module, called from each repository's ci.yaml.
+#
+# The repository provides the Makefile targets generate, vet and licenses, and a
+# tools/go.mod for the tools they run. Its own workflow says when this runs:
+# on pushes, pull requests, a weekly schedule, and before a release.
+name: go-ci
+
+on:
+  workflow_call:
+    inputs:
+      test-os:
+        description: The runners to test on, as a JSON list.
+        type: string
+        default: '["ubuntu-latest", "windows-latest"]'
+
+permissions:
+  contents: read
+
+jobs:
+  # The tests run on each platform whose library loads differently. macOS
+  # runners cost ten times as much and queue for long, so they are left out
+  # unless asked for; check vets the macOS code from Linux.
+  test:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.test-os) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test -race ./...
+
+  check:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          # The tools come from tools/go.mod, so their modules are cached too.
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+      - name: Modules are tidy
+        run: |
+          go mod tidy -diff
+          cd tools && go mod tidy -diff
+      - name: Generated files are current
+        run: |
+          make generate
+          git diff --exit-code
+      - name: Vet every platform
+        run: make vet
+      - name: Licenses
+        run: make licenses
+
+  lint:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
+        with:
+          version: v2.15.0
+
+  # Also run on the weekly schedule: a vulnerability in a dependency is
+  # published without any change in the repository.
+  vuln:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The action's own checkout makes a SHA-1 repository, which cannot hold
+      # a SHA-256 one's commits, so the checkout is done here instead.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1
+        with:
+          go-version-input: '' # or its default, stable, wins over go.mod
+          go-version-file: go.mod
+          go-package: ./...
+          repo-checkout: false

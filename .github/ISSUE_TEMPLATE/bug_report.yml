@@ -1,0 +1,25 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. A short program that shows it helps most.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The module's version, and the output of `go version`.
+      placeholder: v0.0.2, go1.27.4 darwin/arm64
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Reader and card
+      description: If the problem involves hardware.
+      placeholder: YubiKey 5 NFC; or an Identiv uTrust 3700 F with a PIV card
