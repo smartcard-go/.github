@@ -1,20 +1,30 @@
 # The release of a smartcard-go Go module, called from each repository's
 # release.yaml once its CI has passed on the tag.
 #
-# The repository provides a .goreleaser.yaml and the Makefile target notices.
-# Its caller must grant contents: write, id-token: write and attestations:
-# write. Because this workflow signs the provenance, a download is checked with
+# A module with binaries is released by GoReleaser: the repository provides a
+# .goreleaser.yaml and the Makefile target notices, and because this workflow
+# signs the provenance, a download is checked with
 # gh attestation verify <file> --owner smartcard-go.
+# A library, with goreleaser: false, gets a GitHub release with generated notes.
+#
+# The caller grants contents: write, id-token: write and attestations: write;
+# only the job that runs uses them.
 name: go-release
 
 on:
   workflow_call:
+    inputs:
+      goreleaser:
+        description: Build and publish binaries with GoReleaser; false for a library.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 jobs:
   goreleaser:
+    if: inputs.goreleaser
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -47,3 +57,16 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/checksums.txt
+
+  notes:
+    if: ${{ !inputs.goreleaser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the release
+    steps:
+      - name: Release with generated notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag

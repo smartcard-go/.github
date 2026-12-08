@@ -4,8 +4,10 @@ What every smartcard-go repository shares.
 
 - `.github/workflows/go-ci.yaml` and `go-release.yaml`: the CI and release of
   a Go module, which each repository calls from its own workflows. The
-  repository provides the Makefile targets `generate`, `vet`, `licenses` and
-  `notices`, a `tools/go.mod`, and a `.goreleaser.yaml`.
+  repository provides the Makefile targets `generate`, `vet` and `licenses`
+  and a `tools/go.mod`; one with binaries also `notices` and a
+  `.goreleaser.yaml`, and a library calls the release with
+  `goreleaser: false`, for a release with generated notes only.
 - `SECURITY.md` and the issue forms: the defaults for any repository without
   its own.
 - `profile/README.md`: the page at <https://github.com/smartcard-go>.
