@@ -1,24 +1,32 @@
 # .github
 
-What every smartcard-go repository shares.
+Organization-wide defaults and reusable workflows shared by `smartcard-go`
+repositories.
 
-- `.github/workflows/go-ci.yaml` and `go-release.yaml`: the CI and release of
-  a Go module, which each repository calls from its own workflows. The
-  repository provides the Makefile targets `generate`, `vet` and `licenses`
-  and a `tools/go.mod`; one with binaries also `notices` and a
-  `.goreleaser.yaml`, and a library calls the release with
-  `goreleaser: false`, for a release with generated notes only.
-- `SECURITY.md` and the issue forms: the defaults for any repository without
-  its own.
-- `profile/README.md`: the page at <https://github.com/smartcard-go>.
+- `.github/workflows/go-ci.yaml`: reusable Go CI (`go test -race`, `go mod tidy -diff`,
+  cross-OS `go vet`, `golangci-lint`, and weekly `govulncheck`). Works both with
+  repositories that provide `tools/go.mod` + Makefile targets (`generate`, `vet`,
+  `licenses`) and with minimal Go modules. Supports optional `test-os`, `cgo`,
+  `apt-packages`, and `run-lint` inputs.
+- `.github/workflows/go-release.yaml`: reusable GoReleaser v2 release workflow
+  with SLSA build provenance (`gh attestation verify <file> --owner smartcard-go`),
+  or notes-only GitHub releases for pure libraries (`goreleaser: false`).
+- `SECURITY.md`, `.github/ISSUE_TEMPLATE/`, and `.github/pull_request_template.md`:
+  default community health files for repositories without their own.
+- `profile/README.md`: the organization landing page at
+  <https://github.com/smartcard-go>.
 
-A repository calls the shared CI like this, pinned to a tag of this one:
+## Calling the shared CI
+
+Pin to a release tag of this repository (Renovate automatically keeps tags
+current):
 
 ```yaml
 jobs:
   ci:
-    uses: smartcard-go/.github/.github/workflows/go-ci.yaml@v1.0.0
+    uses: smartcard-go/.github/.github/workflows/go-ci.yaml@v1.2.0
 ```
 
 A check inside a called workflow is named after both jobs, such as
-`ci / test (ubuntu-latest)`, which is the name a ruleset must require.
+`ci / test (ubuntu-latest)`, which is the name a repository ruleset must
+require.

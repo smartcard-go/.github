@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an improvement, new smartcard protocol feature, or CLI subcommand.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What workflow, card, or specification feature are you trying to support?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should the API, CLI, or module behave? Link any relevant specs (SP 800-73, CTAP, PKCS#11, OpenPGP, RFCs).
+  - type: input
+    id: hardware
+    attributes:
+      label: Target hardware (optional)
+      placeholder: YubiKey 5C NFC (5.7), Nitrokey 3, generic PIV card

@@ -1,8 +1,11 @@
 # CI for a smartcard-go Go module, called from each repository's ci.yaml.
 #
-# The repository provides the Makefile targets generate, vet and licenses, and a
-# tools/go.mod for the tools they run. Its own workflow says when this runs:
-# on pushes, pull requests, a weekly schedule, and before a release.
+# Backwards-compatible with both:
+#   - Repositories providing tools/go.mod and Makefile targets (generate, vet, licenses)
+#   - Minimal repositories without tools/go.mod or a Makefile
+#
+# Its caller workflow defines when this runs: pushes, pull requests, a weekly
+# schedule (for govulncheck), and before a release (via workflow_call).
 name: go-ci
 
 on:
@@ -12,6 +15,18 @@ on:
         description: The runners to test on, as a JSON list.
         type: string
         default: '["ubuntu-latest", "windows-latest"]'
+      cgo:
+        description: Enable CGO_ENABLED=1 during tests (for cgo/shared-library modules).
+        type: boolean
+        default: false
+      apt-packages:
+        description: Optional space-separated apt packages to install on Ubuntu runners.
+        type: string
+        default: ''
+      run-lint:
+        description: Run golangci-lint job.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -27,47 +42,84 @@ jobs:
       matrix:
         os: ${{ fromJSON(inputs.test-os) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
+      - name: Install Linux packages
+        if: runner.os == 'Linux' && inputs.apt-packages != ''
+        env:
+          APT_PACKAGES: ${{ inputs.apt-packages }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $APT_PACKAGES
       - name: Test
-        run: go test -race ./...
+        env:
+          CGO_ENABLED: ${{ inputs.cgo && '1' || '' }}
+        run: go test -race -count=1 ./...
 
   check:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
-          # The tools come from tools/go.mod, so their modules are cached too.
           cache-dependency-path: |
             go.sum
-            tools/go.sum
+            **/go.sum
+      - name: Install Linux packages
+        if: inputs.apt-packages != ''
+        env:
+          APT_PACKAGES: ${{ inputs.apt-packages }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $APT_PACKAGES
       - name: Modules are tidy
         run: |
           go mod tidy -diff
-          cd tools && go mod tidy -diff
+          if [ -f tools/go.mod ]; then
+            (cd tools && go mod tidy -diff)
+          fi
       - name: Generated files are current
         run: |
-          make generate
-          git diff --exit-code
+          if [ -f Makefile ] && grep -qE '^generate:' Makefile; then
+            make generate
+            git diff --exit-code
+          fi
       - name: Vet every platform
-        run: make vet
+        run: |
+          if [ -f Makefile ] && grep -qE '^vet:' Makefile; then
+            make vet
+          else
+            GOOS=linux go vet ./...
+            GOOS=darwin go vet ./...
+            GOOS=windows go vet ./...
+          fi
       - name: Licenses
-        run: make licenses
+        run: |
+          if [ -f Makefile ] && grep -qE '^licenses:' Makefile; then
+            make licenses
+          fi
 
   lint:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && inputs.run-lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
@@ -80,10 +132,14 @@ jobs:
   vuln:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       # The action's own checkout makes a SHA-1 repository, which cannot hold
       # a SHA-256 one's commits, so the checkout is done here instead.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1
         with:
           go-version-input: '' # or its default, stable, wins over go.mod
