@@ -30,6 +30,7 @@ physical hardware.
 | [openpgp](https://github.com/smartcard-go/openpgp) | OpenPGP Smart Card 3.4 SDK, `openpgptest` emulator, and `openpgp` CLI. |
 | [cms](https://github.com/smartcard-go/cms) | RFC 5652 CMS `SignedData` and `EnvelopedData` (stdlib only, no cgo). |
 | [smime](https://github.com/smartcard-go/smime) | RFC 8551 S/MIME signing and encryption backed by hardware `crypto.Signer` / `crypto.Decrypter`. |
+| [pdf](https://github.com/smartcard-go/pdf) | ISO 32000-2 PDF SDK and CLI (Go 1.27 generic methods): view, edit, AES-256/128 & `Adobe.PubSec` encryption, and CMS / PAdES `crypto.Signer` signatures. |
 | [jpeg2000](https://github.com/smartcard-go/jpeg2000) | Pure-Go JPEG 2000 (ISO/IEC 15444-1) decoder for PIV facial images. |
 
 ### System Integration Modules
